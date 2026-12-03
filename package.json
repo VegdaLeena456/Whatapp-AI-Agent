@@ -1,0 +1,36 @@
+{
+  "name": "whatsapp-ai-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "General-purpose WhatsApp AI agent using Kapso + Gemini",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:migrate": "node scripts/db-migrate.js",
+    "gemini:check": "node scripts/gemini-check.js",
+    "agent:test": "node scripts/agent-test.js",
+    "tools:test": "node scripts/tools-test.js",
+    "agent:tools:test": "node scripts/agent-tools-test.js",
+    "search:check": "node scripts/search-check.js",
+    "search:test": "node scripts/search-test.js",
+    "reminders:run": "node scripts/reminders-run.js",
+    "reminders:test": "node scripts/reminders-test.js",
+    "tasks:test": "node scripts/tasks-test.js",
+    "memory:test": "node scripts/memory-test.js",
+    "media:test": "node scripts/media-test.js",
+    "security:test": "node scripts/security-test.js",
+    "status": "node scripts/status.js",
+    "webhook:simulate": "node scripts/simulate-webhook.js"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "@kapso/whatsapp-cloud-api": "^0.4.0",
+    "better-sqlite3": "^13.2.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  }
+}

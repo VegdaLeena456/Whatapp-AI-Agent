@@ -1,0 +1,38 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Local database and data
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Logs
+logs/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporary
+tmp/
+.tmp/
+
+# Local agent tooling (not needed on the server)
+.agents/
+.claude/
+.continue/
+.grok/
+.hermes/
+.openhands/
+.qwen/
+.zcode/
+skills-lock.json

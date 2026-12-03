@@ -1,0 +1,11 @@
+# Replace CHANGE_ME with the VM public IPv4, e.g. 140.238.1.23
+# Resulting host: https://140.238.1.23.sslip.io
+
+CHANGE_ME.sslip.io {
+	reverse_proxy 127.0.0.1:3000
+	encode gzip
+	log {
+		output stdout
+		format console
+	}
+}

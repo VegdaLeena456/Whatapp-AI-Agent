@@ -1,0 +1,26 @@
+[Unit]
+Description=WhatsApp AI Agent (Express + SQLite)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=whatsapp
+Group=whatsapp
+WorkingDirectory=/opt/whatsapp-ai-agent
+EnvironmentFile=/opt/whatsapp-ai-agent/.env
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+KillSignal=SIGTERM
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/whatsapp-ai-agent/data
+
+[Install]
+WantedBy=multi-user.target
