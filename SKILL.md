@@ -61,6 +61,16 @@ Key source areas:
 - GitHub credentials are per-user and should be entered through the private connection portal, not stored as a shared deployment variable.
 - Notion uses the portal's OAuth flow. Kapso MCP uses the project's Kapso API key and is hidden from non-admin WhatsApp users.
 
+## End-user app connection flow
+
+- The user asks the WhatsApp assistant for a secure app-connection link. The link is single-use, expires, and opens a portal session bound to that WhatsApp user.
+- Users connect their own accounts in the portal, then return to WhatsApp to list integrations and try a read action. They disconnect through the same portal.
+- Google Calendar and Gmail are separate per-user OAuth connections. The deployment owner supplies the shared Google OAuth client configuration; users sign in to their own Google account and grant the requested scopes.
+- Notion users authorize their own workspace through Notion MCP OAuth. The application performs the OAuth client registration flow.
+- GitHub users supply their own fine-grained personal access token in the portal. Never request or accept the token in chat; limit it to the repositories and permissions needed.
+- Kapso MCP is not a per-user connection. It is a project-level integration visible only to configured admin WhatsApp numbers.
+- Explain write confirmations clearly. Encourage a read-only test first and use test resources for any write action.
+
 ## Commands
 
 ```powershell

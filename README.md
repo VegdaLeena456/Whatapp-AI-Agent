@@ -75,14 +75,33 @@ Important settings:
 | `GOOGLE_REDIRECT_URI` | Google callback; must match the OAuth client configuration |
 | `KAPSO_MCP_ALLOW_WRITE` | Keep `false` unless Kapso MCP writes are intentionally enabled |
 
-### Connect external apps
+### How users connect their own apps
 
-Ask the WhatsApp assistant for a secure connection link, then open it and choose an app in the portal. The link is single-use and expires. Each user authorizes their own account.
+The app owner configures provider prerequisites once; each WhatsApp user then authorizes their own account.
 
-- **Google Calendar/Gmail:** Configure a Google OAuth web client. Enable the APIs, set the consent screen and test users, then register `https://<your-domain>/oauth/google/callback` as an authorized redirect URI. Gmail scopes can require Google verification for public use.
-- **Notion:** Connect through the portal's OAuth flow and authorize the intended workspace.
-- **GitHub:** Create a fine-grained token limited to the required repositories and permissions, then enter it only in the portal—not in WhatsApp or source control.
-- **Kapso MCP:** Uses the service's `KAPSO_API_KEY`, is restricted to `INTEGRATION_ADMIN_WA_IDS`, and uses a built-in tool allowlist. Writes are disabled by default.
+#### One-time server setup
+
+- Enable integrations and set stable `TOKEN_ENCRYPTION_KEY` and `CONNECT_TOKEN_SECRET` values in the deployment environment.
+- For Google Calendar or Gmail, configure the Google OAuth web client in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Set `GOOGLE_REDIRECT_URI` to `https://<your-domain>/oauth/google/callback` and register that exact URI in Google Cloud. Enable the Calendar and Gmail APIs. If the OAuth app is in Testing mode, add each test user in the consent-screen settings. Calendar and Gmail are separate connections and request different scopes. Gmail scopes may require Google verification for public use.
+- For Kapso MCP, set the service's `KAPSO_API_KEY` and list administrator WhatsApp numbers in `INTEGRATION_ADMIN_WA_IDS`. Kapso is not a per-user portal connection: it is project-wide, admin-only, restricted by a built-in allowlist, and read-only by default.
+
+#### User connection steps
+
+1. In the WhatsApp chat associated with the account to connect, ask: **“Give me a secure link to connect my apps.”**
+2. Open the link promptly. It is single-use and expires; the portal session is private to the WhatsApp user who requested it.
+3. Choose an app in the **Connected apps** portal and follow that provider's steps below.
+4. Return to WhatsApp and ask: **“List my connected integrations.”** Confirm the app shows as connected, then try a read-only request first.
+5. To disconnect an app, reopen the portal from WhatsApp and select **Disconnect** on that app.
+
+| App | How the user connects |
+|---|---|
+| **Google Calendar** | Select **Connect Google Calendar**, sign in to the Google account, and grant the requested Calendar access. Connect it separately from Gmail. |
+| **Gmail** | Select **Connect Gmail**, sign in to the Google account, and grant the requested Gmail access. In Google OAuth Testing mode, the account must be listed as a test user. |
+| **Notion** | Select **Connect Notion**, sign in to Notion, and authorize the intended workspace. The app handles the Notion MCP OAuth registration flow. |
+| **GitHub** | Create a fine-grained personal access token in GitHub, restrict it to the repositories and permissions needed, then paste it into the GitHub token field in the portal. Never send the token in WhatsApp or commit it. |
+| **Kapso MCP** | No individual user connection. An administrator configures the service's Kapso API key and admin WhatsApp number; only those admins see Kapso tools. |
+
+Write actions require confirmation in WhatsApp. Review the proposed action carefully and confirm only if the target and details are correct. Start with read-only requests; for write tests, use a test calendar, Notion page, or GitHub repository. Do not send a real email as a test.
 
 Check `/health` for database, configuration, webhook, and integration status. A healthy endpoint does not mean a user has connected an external account; use the portal or ask the assistant to list integrations.
 
