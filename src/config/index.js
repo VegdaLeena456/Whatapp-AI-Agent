@@ -24,9 +24,34 @@ function trimTrailingSlash(url) {
   return String(url || '').replace(/\/+$/, '');
 }
 
+function parseList(value) {
+  return String(value || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function isHttpUrl(value) {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+const port = Number.parseInt(process.env.PORT || '3000', 10);
+const railwayDomain = process.env.RAILWAY_PUBLIC_DOMAIN
+  ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+  : '';
+const appBaseUrl = trimTrailingSlash(
+  process.env.APP_BASE_URL || railwayDomain || `http://localhost:${port}`
+);
+
 export const config = {
   env: process.env.NODE_ENV || 'development',
-  port: Number.parseInt(process.env.PORT || '3000', 10),
+  port,
+  appBaseUrl,
   kapso: {
     apiKey: process.env.KAPSO_API_KEY || '',
     apiBaseUrl: trimTrailingSlash(process.env.KAPSO_API_BASE_URL || 'https://api.kapso.ai'),
@@ -61,6 +86,34 @@ export const config = {
   },
   features: {
     webSearch: parseBool(process.env.WEB_SEARCH_ENABLED, false),
+  },
+  integrations: {
+    enabled: parseBool(process.env.INTEGRATIONS_ENABLED, true),
+    tokenEncryptionKey: process.env.TOKEN_ENCRYPTION_KEY || '',
+    connectTokenSecret: process.env.CONNECT_TOKEN_SECRET || '',
+    connectLinkTtlSeconds: Number.parseInt(process.env.CONNECT_LINK_TTL_SECONDS || '600', 10),
+    connectSessionTtlSeconds: Number.parseInt(
+      process.env.CONNECT_SESSION_TTL_SECONDS || '900',
+      10
+    ),
+    toolCacheTtlSeconds: Number.parseInt(process.env.MCP_TOOL_CACHE_TTL_SECONDS || '3600', 10),
+    requestTimeoutMs: Number.parseInt(process.env.MCP_REQUEST_TIMEOUT_MS || '20000', 10),
+    maxToolsPerIntegration: Number.parseInt(process.env.MCP_MAX_TOOLS_PER_INTEGRATION || '40', 10),
+    maxToolsTotal: Number.parseInt(process.env.MCP_MAX_TOOLS_TOTAL || '64', 10),
+    adminWaIds: parseList(process.env.INTEGRATION_ADMIN_WA_IDS).map((id) =>
+      id.replace(/[^\d]/g, '')
+    ),
+    kapso: {
+      enabled: parseBool(process.env.KAPSO_MCP_ENABLED, true),
+      allowWrite: parseBool(process.env.KAPSO_MCP_ALLOW_WRITE, false),
+      allowlist: parseList(process.env.KAPSO_MCP_ALLOWLIST),
+    },
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID || '',
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+      redirectUri:
+        process.env.GOOGLE_REDIRECT_URI || `${appBaseUrl}/oauth/google/callback`,
+    },
   },
 };
 
@@ -117,6 +170,74 @@ export function getConfigIssues() {
   }
   if (!Number.isInteger(config.media.contextMinutes) || config.media.contextMinutes < 1) {
     issues.push('MEDIA_CONTEXT_MINUTES must be positive');
+  }
+
+  if (!isHttpUrl(config.appBaseUrl)) {
+    issues.push('APP_BASE_URL must be an absolute http(s) URL');
+  } else if (
+    config.env === 'production' &&
+    !config.appBaseUrl.startsWith('https://') &&
+    !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(config.appBaseUrl)
+  ) {
+    issues.push('APP_BASE_URL should use https in production');
+  }
+
+  if (config.integrations.enabled) {
+    if (!isUsable(config.integrations.tokenEncryptionKey)) {
+      issues.push('TOKEN_ENCRYPTION_KEY is required when integrations are enabled');
+    }
+    if (!isUsable(config.integrations.connectTokenSecret)) {
+      issues.push('CONNECT_TOKEN_SECRET is required when integrations are enabled');
+    }
+    if (config.integrations.kapso.enabled && config.integrations.adminWaIds.length === 0) {
+      issues.push(
+        'INTEGRATION_ADMIN_WA_IDS is empty; Kapso system tools are hidden from everyone'
+      );
+    }
+    if (
+      !Number.isInteger(config.integrations.connectLinkTtlSeconds) ||
+      config.integrations.connectLinkTtlSeconds < 60
+    ) {
+      issues.push('CONNECT_LINK_TTL_SECONDS must be an integer of at least 60');
+    }
+    if (
+      !Number.isInteger(config.integrations.connectSessionTtlSeconds) ||
+      config.integrations.connectSessionTtlSeconds < 60
+    ) {
+      issues.push('CONNECT_SESSION_TTL_SECONDS must be an integer of at least 60');
+    }
+    if (
+      !Number.isInteger(config.integrations.toolCacheTtlSeconds) ||
+      config.integrations.toolCacheTtlSeconds < 60
+    ) {
+      issues.push('MCP_TOOL_CACHE_TTL_SECONDS must be an integer of at least 60');
+    }
+    if (
+      !Number.isInteger(config.integrations.requestTimeoutMs) ||
+      config.integrations.requestTimeoutMs < 1000
+    ) {
+      issues.push('MCP_REQUEST_TIMEOUT_MS must be an integer of at least 1000');
+    }
+    if (
+      !Number.isInteger(config.integrations.maxToolsPerIntegration) ||
+      config.integrations.maxToolsPerIntegration < 1 ||
+      config.integrations.maxToolsPerIntegration > 100
+    ) {
+      issues.push('MCP_MAX_TOOLS_PER_INTEGRATION must be between 1 and 100');
+    }
+    if (
+      !Number.isInteger(config.integrations.maxToolsTotal) ||
+      config.integrations.maxToolsTotal < 1 ||
+      config.integrations.maxToolsTotal > 128
+    ) {
+      issues.push('MCP_MAX_TOOLS_TOTAL must be between 1 and 128');
+    }
+    if (config.integrations.google.clientId && !config.integrations.google.clientSecret) {
+      issues.push('GOOGLE_CLIENT_SECRET is required when GOOGLE_CLIENT_ID is set');
+    }
+    if (config.integrations.google.clientSecret && !config.integrations.google.clientId) {
+      issues.push('GOOGLE_CLIENT_ID is required when GOOGLE_CLIENT_SECRET is set');
+    }
   }
 
   return issues;

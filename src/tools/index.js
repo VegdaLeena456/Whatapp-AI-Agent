@@ -1,6 +1,7 @@
 import { config } from '../config/index.js';
 import { calculatorTool } from './calculator.js';
 import { currentDatetimeTool } from './datetime.js';
+import { getConnectLinkTool, listIntegrationsTool } from './integrations.js';
 import { forgetFactTool, listMemoryTool, rememberFactTool } from './memory.js';
 import { registerTool } from './registry.js';
 import { createReminderTool, listRemindersTool } from './reminders.js';
@@ -35,5 +36,10 @@ export function initializeTools() {
 
   if (config.features.webSearch) {
     registerTool(webSearchTool);
+  }
+
+  if (config.integrations.enabled) {
+    registerTool(getConnectLinkTool);
+    registerTool(listIntegrationsTool);
   }
 }

@@ -23,15 +23,15 @@ export function listFunctionDeclarations() {
   }));
 }
 
-function logRun({ toolName, args, output, status, error, context }) {
+function logRun({ toolName, args, output, status, error, context, sensitive = false }) {
   if (!context?.userId) return;
   try {
     recordToolRun({
       userId: context.userId,
       conversationId: context.conversationId ?? null,
       toolName,
-      input: args,
-      output,
+      input: sensitive ? '[REDACTED]' : args,
+      output: sensitive ? '[REDACTED]' : output,
       status,
       error,
     });
@@ -51,7 +51,14 @@ function validate(tool, args) {
 async function execute({ tool, args, context }) {
   try {
     const result = await tool.execute(args, context ?? {});
-    logRun({ toolName: tool.name, args, output: result, status: 'success', context });
+    logRun({
+      toolName: tool.name,
+      args,
+      output: result,
+      status: 'success',
+      context,
+      sensitive: Boolean(tool.sensitiveOutput),
+    });
     return { status: 'ok', result };
   } catch (error) {
     logRun({ toolName: tool.name, args, output: null, status: 'error', error: error.message, context });
@@ -63,8 +70,8 @@ async function execute({ tool, args, context }) {
  * Runs a tool by name. Tools flagged with requiresConfirmation are not executed;
  * the caller receives a needs_confirmation result and must ask the user.
  */
-export async function runTool({ name, args = {}, context = {} }) {
-  const tool = tools.get(name);
+export async function runTool({ name, args = {}, context = {}, tool: providedTool = null }) {
+  const tool = providedTool ?? tools.get(name);
   if (!tool) {
     logRun({ toolName: name, args, output: null, status: 'error', error: 'Unknown tool', context });
     return { status: 'error', error: `Unknown tool: ${name}` };
@@ -89,8 +96,13 @@ export async function runTool({ name, args = {}, context = {} }) {
 }
 
 /** Executes a tool after the user has explicitly approved it. */
-export async function executeConfirmedTool({ name, args = {}, context = {} }) {
-  const tool = tools.get(name);
+export async function executeConfirmedTool({
+  name,
+  args = {},
+  context = {},
+  tool: providedTool = null,
+}) {
+  const tool = providedTool ?? tools.get(name);
   if (!tool) return { status: 'error', error: `Unknown tool: ${name}` };
   return execute({ tool, args, context });
 }

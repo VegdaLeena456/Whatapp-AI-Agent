@@ -11,6 +11,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "db:migrate": "node scripts/db-migrate.js",
+    "db:merge-railway": "node scripts/merge-railway.js",
     "gemini:check": "node scripts/gemini-check.js",
     "agent:test": "node scripts/agent-test.js",
     "tools:test": "node scripts/tools-test.js",
@@ -22,6 +23,8 @@
     "tasks:test": "node scripts/tasks-test.js",
     "memory:test": "node scripts/memory-test.js",
     "media:test": "node scripts/media-test.js",
+    "mcp:test": "node scripts/mcp-test.js",
+    "integrations:http:test": "node scripts/integrations-http-test.js",
     "security:test": "node scripts/security-test.js",
     "status": "node scripts/status.js",
     "webhook:simulate": "node scripts/simulate-webhook.js"
@@ -29,6 +32,7 @@
   "dependencies": {
     "@google/genai": "^3.6.1",
     "@kapso/whatsapp-cloud-api": "^0.4.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "better-sqlite3": "^13.2.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0"

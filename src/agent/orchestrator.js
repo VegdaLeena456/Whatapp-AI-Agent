@@ -1,4 +1,6 @@
 import { config } from '../config/index.js';
+import { getConnectionSummary } from '../integrations/service.js';
+import { getMcpToolForUser, getMcpToolSurface } from '../mcp/tools.js';
 import {
   createConfirmation,
   getPendingConfirmation,
@@ -256,19 +258,48 @@ async function sendAndStore({
     conversationId,
     messages: messageIds.length,
     status,
-    preview: text.slice(0, 80),
+    preview: text
+      .replace(/\/connect\/[A-Za-z0-9._~-]+/g, '/connect/[REDACTED]')
+      .slice(0, 80),
   });
   return messageIds;
 }
 
-export async function generateAgentReply({ userId, conversationId, contents, lang }) {
-  const declarations = listFunctionDeclarations();
+export async function generateAgentReply({ userId, conversationId, contents, lang, waId }) {
+  const staticDeclarations = listFunctionDeclarations();
+  let mcpTools = [];
+  try {
+    mcpTools = await getMcpToolSurface({ userId, waId });
+  } catch (error) {
+    logger.warn('MCP tools are unavailable for this reply', { message: error.message });
+  }
+
+  const staticNames = new Set(staticDeclarations.map((tool) => tool.name));
+  const usableMcpTools = mcpTools.filter((tool) => !staticNames.has(tool.name));
+  const mcpToolMap = new Map(usableMcpTools.map((tool) => [tool.name, tool]));
+  const declarations = [
+    ...staticDeclarations,
+    ...usableMcpTools.map(({ name, description, parameters }) => ({
+      name,
+      description,
+      parameters,
+    })),
+  ];
+
   const tools = declarations.length > 0 ? [{ functionDeclarations: declarations }] : undefined;
   const working = [...contents];
   const conversation = getConversation(conversationId);
+  let integrations = [];
+  try {
+    integrations = getConnectionSummary({ userId, waId });
+  } catch (error) {
+    logger.warn('Could not load integration summary', { message: error.message });
+  }
+
   const systemInstruction = buildSystemInstruction({
     memories: listMemory(userId),
     conversationSummary: conversation?.summary ?? '',
+    integrations,
   });
   let pending = null;
 
@@ -311,7 +342,12 @@ export async function generateAgentReply({ userId, conversationId, contents, lan
     for (const call of calls) {
       const name = call.name;
       const args = call.args ?? {};
-      const outcome = await runTool({ name, args, context: { userId, conversationId } });
+      const outcome = await runTool({
+        name,
+        args,
+        context: { userId, conversationId, waId },
+        tool: mcpToolMap.get(name) ?? null,
+      });
       logger.info('Tool executed', { conversationId, tool: name, status: outcome.status });
 
       if (outcome.status === 'needs_confirmation') {
@@ -393,10 +429,25 @@ async function replyNow({ userId, conversationId, waId, phoneNumberId }) {
 
     if (decision === 'approve') {
       resolveConfirmation(pending.id, 'approved');
+      let confirmedTool = null;
+      try {
+        confirmedTool = await getMcpToolForUser({
+          userId,
+          waId,
+          name: pending.action_type,
+        });
+      } catch (error) {
+        logger.warn('Could not resolve MCP tool for confirmation', {
+          conversationId,
+          tool: pending.action_type,
+          message: error.message,
+        });
+      }
       const outcome = await executeConfirmedTool({
         name: pending.action_type,
         args: parsePayload(pending.payload_json),
-        context: { userId, conversationId },
+        context: { userId, conversationId, waId },
+        tool: confirmedTool,
       });
       logger.info('Confirmed action resolved', {
         conversationId,
@@ -465,7 +516,7 @@ async function replyNow({ userId, conversationId, waId, phoneNumberId }) {
 
   let result;
   try {
-    result = await generateAgentReply({ userId, conversationId, contents, lang });
+    result = await generateAgentReply({ userId, conversationId, contents, lang, waId });
   } catch (error) {
     logger.error('Agent reply failed; sending fallback', {
       conversationId,

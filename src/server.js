@@ -2,10 +2,12 @@ import { unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import express from 'express';
 import { config, getConfigIssues } from './config/index.js';
+import { ensureCatalogSynced } from './integrations/service.js';
 import { closeDb, getDb } from './memory/db.js';
 import { runMigrations } from './memory/migrate.js';
 import { startReminderScheduler, stopReminderScheduler } from './reminders/scheduler.js';
 import { healthRouter } from './routes/health.js';
+import { integrationsRouter } from './routes/integrations.js';
 import { webhookRouter } from './routes/webhook.js';
 import { logger } from './utils/logger.js';
 
@@ -17,8 +19,10 @@ app.disable('x-powered-by');
 app.use(webhookRouter);
 
 app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '64kb' }));
 
 app.use(healthRouter);
+app.use(integrationsRouter);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'not_found', path: req.path });
@@ -37,6 +41,10 @@ try {
   const { applied } = runMigrations({ db });
   if (applied.length > 0) {
     logger.info('Database migrations applied', { files: applied });
+  }
+  if (config.integrations.enabled) {
+    ensureCatalogSynced();
+    logger.info('Integration catalog ready');
   }
   logger.info('Database ready', { path: config.db.path });
 } catch (error) {
