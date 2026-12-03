@@ -84,7 +84,7 @@ function secure(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://accounts.google.com https://www.notion.so https://mcp.notion.com; base-uri 'none'; frame-ancestors 'none'"
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://accounts.google.com https://notion.com https://*.notion.com https://notion.so https://*.notion.so; base-uri 'none'; frame-ancestors 'none'"
   );
 }
 
